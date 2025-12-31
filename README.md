@@ -65,42 +65,29 @@ docker compose down -v
 ## Spark設定
 
 `tabulario/spark-iceberg` イメージには Iceberg 関連の jar が含まれていますが、Kafka connector は含まれていません。
-Kafka と連携するには `spark.jars.packages` で追加します。
 
+本環境では `spark-defaults.conf` をマウントして Kafka connector を追加しています：
+```conf
+spark.jars.packages  org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1
+```
+
+そのため、Notebook では以下のようにシンプルに SparkSession を取得できます：
 ```python
 from pyspark.sql import SparkSession
 
-spark = SparkSession.builder \
-    .appName("Kafka to Iceberg") \
-    # Kafka connector を追加
-    .config("spark.jars.packages", "org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1") \
-    # Iceberg 設定（イメージにプリセット済みだが明示的に記載）
-    .config("spark.sql.extensions", "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions") \
-    .config("spark.sql.catalog.demo", "org.apache.iceberg.spark.SparkCatalog") \
-    .config("spark.sql.catalog.demo.type", "rest") \
-    .config("spark.sql.catalog.demo.uri", "http://rest:8181") \
-    .config("spark.sql.catalog.demo.io-impl", "org.apache.iceberg.aws.s3.S3FileIO") \
-    .config("spark.sql.catalog.demo.warehouse", "s3://warehouse/") \
-    .config("spark.sql.catalog.demo.s3.endpoint", "http://minio:9000") \
-    .config("spark.sql.defaultCatalog", "demo") \
-    .getOrCreate()
+spark = SparkSession.builder.getOrCreate()
 ```
 
 ### CLI から起動する場合
-
 ```bash
-# pyspark
-docker compose exec spark-iceberg pyspark \
-    --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1
+# pyspark（spark-defaults.conf が適用される）
+docker compose exec spark-iceberg pyspark
 
 # spark-submit
-docker compose exec spark-iceberg spark-submit \
-    --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1 \
-    your_script.py
+docker compose exec spark-iceberg spark-submit your_script.py
 ```
 
 > **Note**: 初回実行時は Maven から jar をダウンロードするため、数十秒かかります。
-
 ## Kafka接続
 
 コンテナ内からは `kafka:9092` で接続できます。
@@ -115,10 +102,10 @@ df = spark.readStream \
 ```
 
 ## ディレクトリ構成
-
 ```
 spark-kafka-iceberg-lab/
 ├── docker-compose.yml
+├── spark-defaults.conf  # Spark設定（Kafka connector含む）
 ├── README.md
 ├── notebooks/          # Jupyter Notebookファイル
 ├── warehouse/          # ローカルwarehouseディレクトリ（未使用）
